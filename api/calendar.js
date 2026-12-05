@@ -14,6 +14,12 @@ function parseRule(raw) {
   }));
 }
 
+const HIDDEN_EVENT_PATTERNS = [
+  /\byoga\b/i,
+  /\bpilates\b/i,
+  /\bdaily\s+check[\s-]?in\b/i,
+];
+
 // Expand the common Google Calendar recurrence shapes into individual dates.
 // The app only needs a bounded future window, so expansion is capped at 730 days.
 function expandDates(startDate, rawRule) {
@@ -91,7 +97,12 @@ function parseIcal(text) {
     const location    = getField("LOCATION");
     const recurrence  = getField("RRULE");
 
-    if (status === "CANCELLED" || !summary || !dtstartRaw) return;
+    if (
+      status === "CANCELLED" ||
+      !summary ||
+      !dtstartRaw ||
+      HIDDEN_EVENT_PATTERNS.some(pattern => pattern.test(summary))
+    ) return;
 
     // Parse the date/time value (may have TZID prefix before the colon)
     const clean = dtstartRaw.includes(":") ? dtstartRaw.split(":").pop() : dtstartRaw;
