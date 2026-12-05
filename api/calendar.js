@@ -63,12 +63,11 @@ function parseIcal(text) {
     events.push({ id: uid || Math.random().toString(36).slice(2), title: summary, date: dateStr, time: timeStr, who, notes: description, location });
   });
 
-  // Return only future/today events, sorted, max 75
+  // Return all future/today events, sorted for the app's weekly navigator.
   const todayStr = new Date().toISOString().split("T")[0];
   return events
     .filter(e => e.date >= todayStr)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 75);
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export default async function handler(req, res) {

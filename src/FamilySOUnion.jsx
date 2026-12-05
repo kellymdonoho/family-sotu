@@ -307,7 +307,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
   const [mealEdits,setMealEdits]        = useState({});
   const [selectedMealDay,setSelectedMealDay] = useState(null);
   const [saveStatus,setSaveStatus]      = useState("idle");
-  const [expandedSections,setExpandedSections] = useState({});
+  const [expandedSections,setExpandedSections] = useState({upcoming:true});
   const [copyStatus,setCopyStatus]      = useState("idle");
   const mealSaveTimer = useRef(null);
 
@@ -422,10 +422,10 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     return g;
   },[calEvents]);
 
-  // Events beyond the planning week (upcoming 30 days)
+  // Events beyond the planning week
   const upcomingEvents = useMemo(()=>{
     const planningKeys = new Set(planningWeek.map(d=>d.key));
-    return calEvents.filter(e=>e.date && !planningKeys.has(e.date)).slice(0,15);
+    return calEvents.filter(e=>e.date && !planningKeys.has(e.date));
   },[calEvents, planningWeek]);
 
   const thisWeekDecisions  = useMemo(()=>decisions.filter(d=>d.weekOf===weekId),[decisions,weekId]);
@@ -1077,7 +1077,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
                 <button onClick={()=>setExpandedSections(p=>({...p,upcoming:!p.upcoming}))}
                   className="w-full flex items-center gap-2 mb-2 text-left">
                   <Calendar className="w-4 h-4 text-stone-400 flex-shrink-0"/>
-                  <h2 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex-1">Coming up (30 days)</h2>
+                  <h2 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex-1">Upcoming events</h2>
                   <span className="text-xs text-stone-400">{upcomingEvents.length} events</span>
                   {expandedSections.upcoming?<ChevronDown className="w-4 h-4 text-stone-400"/>:<ChevronRight className="w-4 h-4 text-stone-400"/>}
                 </button>
