@@ -1,6 +1,66 @@
 // Vercel serverless function — fetches family calendar iCal and returns JSON
 // The ICAL_URL env var stays server-side (no VITE_ prefix) so it never reaches the browser
 
+function addDays(dateKey, days) {
+  const date = new Date(`${dateKey}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function parseRule(raw) {
+  return Object.fromEntries((raw || "").split(";").filter(Boolean).map(part => {
+    const [key, ...values] = part.split("=");
+    return [key, values.join("=")];
+  }));
+}
+
+// Expand the common Google Calendar recurrence shapes into individual dates.
+// The app only needs a bounded future window, so expansion is capped at 730 days.
+function expandDates(startDate, rawRule) {
+  if (!rawRule) return [startDate];
+
+  const rule = parseRule(rawRule);
+  const freq = rule.FREQ;
+  if (!["DAILY", "WEEKLY", "MONTHLY"].includes(freq)) return [startDate];
+
+  const interval = Math.max(1, Number(rule.INTERVAL) || 1);
+  const start = new Date(`${startDate}T12:00:00`);
+  const startWeekday = start.getDay();
+  const byDays = (rule.BYDAY || "").split(",").filter(Boolean).map(day => ({
+    SU:0, MO:1, TU:2, WE:3, TH:4, FR:5, SA:6
+  }[day.replace(/^[+-]?\d+/, "")])).filter(day => day !== undefined);
+  const count = Number(rule.COUNT) || Infinity;
+  const until = rule.UNTIL
+    ? `${rule.UNTIL.slice(0,4)}-${rule.UNTIL.slice(4,6)}-${rule.UNTIL.slice(6,8)}`
+    : addDays(startDate, 730);
+  const dates = [];
+  let occurrence = 0;
+
+  for (let cursor = new Date(start); cursor <= new Date(`${until}T12:00:00`); cursor.setDate(cursor.getDate() + 1)) {
+    const daysSinceStart = Math.round((cursor - start) / 86400000);
+    const weeksSinceStart = Math.floor(daysSinceStart / 7);
+    const monthDelta = (cursor.getFullYear() - start.getFullYear()) * 12 + cursor.getMonth() - start.getMonth();
+    const sameMonthDay = cursor.getDate() === start.getDate();
+    let matches = false;
+
+    if (freq === "DAILY") {
+      matches = daysSinceStart % interval === 0;
+    } else if (freq === "WEEKLY") {
+      matches = weeksSinceStart % interval === 0 &&
+        (byDays.length ? byDays.includes(cursor.getDay()) : cursor.getDay() === startWeekday);
+    } else if (freq === "MONTHLY") {
+      matches = monthDelta >= 0 && monthDelta % interval === 0 && sameMonthDay;
+    }
+
+    if (!matches) continue;
+    occurrence += 1;
+    if (occurrence > count) break;
+    dates.push(cursor.toISOString().slice(0, 10));
+  }
+
+  return dates.length ? dates : [startDate];
+}
+
 function parseIcal(text) {
   // Unfold line continuations (iCal wraps long lines)
   const unfolded = text.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
@@ -29,6 +89,7 @@ function parseIcal(text) {
     const uid         = getField("UID");
     const description = getField("DESCRIPTION");
     const location    = getField("LOCATION");
+    const recurrence  = getField("RRULE");
 
     if (status === "CANCELLED" || !summary || !dtstartRaw) return;
 
@@ -60,7 +121,19 @@ function parseIcal(text) {
     if (lower.includes("kelly") && !lower.includes("kevin")) who = "Kelly";
     else if (lower.includes("kevin") && !lower.includes("kelly")) who = "Kevin";
 
-    events.push({ id: uid || Math.random().toString(36).slice(2), title: summary, date: dateStr, time: timeStr, who, notes: description, location });
+    const occurrenceDates = expandDates(dateStr, recurrence);
+    const baseId = uid || Math.random().toString(36).slice(2);
+    occurrenceDates.forEach((occurrenceDate, index) => {
+      events.push({
+        id: recurrence ? `${baseId}_${index}` : baseId,
+        title: summary,
+        date: occurrenceDate,
+        time: timeStr,
+        who,
+        notes: description,
+        location
+      });
+    });
   });
 
   // Return all future/today events, sorted for the app's weekly navigator.
