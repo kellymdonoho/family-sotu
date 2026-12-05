@@ -24,7 +24,7 @@ function parseRule(raw) {
 const HIDDEN_EVENT_PATTERNS = [
   /\byoga\b/i,
   /\bpilates\b/i,
-  /\bdaily\s+check[\s-]?in\b/i,
+  /\bcheck[\s-]?in\b/i,
 ];
 
 // Expand the common Google Calendar recurrence shapes into individual dates.
