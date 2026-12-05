@@ -7,6 +7,13 @@ function addDays(dateKey, days) {
   return date.toISOString().slice(0, 10);
 }
 
+function formatTime(hour, minute) {
+  const numericHour = Number(hour);
+  const suffix = numericHour >= 12 ? "PM" : "AM";
+  const displayHour = numericHour % 12 || 12;
+  return `${displayHour}:${minute} ${suffix}`;
+}
+
 function parseRule(raw) {
   return Object.fromEntries((raw || "").split(";").filter(Boolean).map(part => {
     const [key, ...values] = part.split("=");
@@ -116,14 +123,20 @@ function parseIcal(text) {
       const yr = clean.slice(0,4), mo = clean.slice(4,6), dy = clean.slice(6,8);
       const hr = clean.slice(9,11), mn = clean.slice(11,13);
       const isUTC = clean.endsWith("Z");
-      const d = isUTC
-        ? new Date(`${yr}-${mo}-${dy}T${hr}:${mn}:00Z`)
-        : new Date(`${yr}-${mo}-${dy}T${hr}:${mn}:00`);
-      // Derive date in Mountain Time so UTC events don't shift to the wrong day
-      dateStr = d.toLocaleDateString("en-CA", { timeZone: "America/Denver" });
-      timeStr = d.toLocaleTimeString("en-US", {
-        hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Denver"
-      });
+      if (isUTC) {
+        const d = new Date(`${yr}-${mo}-${dy}T${hr}:${mn}:00Z`);
+        // Derive date in Mountain Time so UTC events don't shift to the wrong day.
+        dateStr = d.toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+        timeStr = d.toLocaleTimeString("en-US", {
+          hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Denver"
+        });
+      } else {
+        // DTSTART values with TZID (or no timezone suffix) are local wall-clock
+        // times. Keep the calendar's displayed date/time instead of parsing them
+        // as the server's UTC timezone.
+        dateStr = `${yr}-${mo}-${dy}`;
+        timeStr = formatTime(hr, mn);
+      }
     }
 
     // Detect who the event belongs to from title keywords
