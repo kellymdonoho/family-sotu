@@ -1,8 +1,14 @@
-import { precacheAndRoute } from "workbox-precaching";
+import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
 import { initializeApp } from "firebase/app";
 import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
 
+// Without this, a new version waits until every app window is closed, which
+// can take days for an app saved to a phone's home screen.
+self.skipWaiting();
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
 // Workbox: precache all build assets (manifest injected by vite-plugin-pwa)
+cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
 // Firebase: handle background push notifications
