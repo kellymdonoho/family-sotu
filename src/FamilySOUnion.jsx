@@ -281,8 +281,8 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     setEventSaving(false);
   };
 
-  const [tab,setTab]                    = useState(isCalendarOnly ? "align" : "debrief");
-  const [tabsVisited,setTabsVisited]    = useState(new Set([isCalendarOnly ? "align" : "debrief"]));
+  const [tab,setTab]                    = useState("align");
+  const [tabsVisited,setTabsVisited]    = useState(new Set(["align"]));
   const [syncStatus,setSyncStatus]      = useState("loading"); // loading|synced|saving
 
   // Current week data
@@ -457,7 +457,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
   const checklistPct      = totalCheckItems?Math.round(checkedCount/totalCheckItems*100):0;
   const allTabsVisited    = isCalendarOnly
     ? tabsVisited.has("align")
-    : ["debrief","align","plan","home","connect"].every(t=>tabsVisited.has(t));
+    : ["align","plan","home","connect"].every(t=>tabsVisited.has(t));
   const mealsPlanned      = planningWeek.filter(d=>(mealEdits[d.key]||"").trim()).length;
   const logisticsSet      = planningWeek.filter(d=>{
     const dow = new Date(d.key+"T12:00:00").getDay();
@@ -761,7 +761,6 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
   };
 
   const ALL_TABS=[
-    {id:"debrief",label:"Debrief",icon:Trophy},
     {id:"align",label:"This Week",icon:Calendar},
     {id:"plan",label:"Plan",icon:Utensils},
     {id:"home",label:"Home",icon:Home},
@@ -837,40 +836,6 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
             })}
           </div>
         </header>
-
-        {/* DEBRIEF */}
-        {tab==="debrief"&&(
-          <div className="space-y-5">
-            {streak.count>0&&(
-              <div className="flex items-center gap-3 bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
-                <Flame className="w-5 h-5 text-amber-500 flex-shrink-0"/>
-                <div className="flex-1">
-                  <p className="text-sm font-bold text-slate-900">{streak.count} week{streak.count!==1?"s":""} in a row</p>
-                  <p className="text-xs text-stone-400">Best streak: {streak.best}</p>
-                </div>
-              </div>
-            )}
-            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
-              <SectionHeader icon={Trophy} title="Start with wins"/>
-              <p className="text-xs text-stone-500 mb-3">One win each from last week. No logistics yet.</p>
-              <div className="space-y-3">
-                {[{key:"kelly",label:"Kelly",cls:"text-rose-600"},{key:"kevin",label:"Kevin",cls:"text-blue-600"}].map(p=>(
-                  <div key={p.key}>
-                    <label className={"text-xs font-bold uppercase tracking-widest "+p.cls}>{p.label}</label>
-                    <textarea value={wins[p.key]||""} onChange={e=>{ const u={...wins,[p.key]:e.target.value}; setWins(u); persist("wins",u); }}
-                      placeholder={p.label+"'s win from last week..."}
-                      className="w-full mt-1.5 text-sm border border-stone-200 rounded-xl px-3 py-2.5 resize-none focus:outline-none focus:border-slate-400 text-slate-900 bg-white"
-                      style={{height:60}}/>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <button onClick={()=>visitTab("align")}
-              className="w-full flex items-center justify-center gap-2 py-3.5 bg-slate-900 text-white text-sm font-bold rounded-2xl hover:bg-slate-800 transition-colors">
-              Open this week's calendar <ArrowRight className="w-4 h-4"/>
-            </button>
-          </div>
-        )}
 
         {/* ALIGN */}
         {tab==="align"&&(
@@ -1435,6 +1400,15 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
         {/* CONNECT */}
         {tab==="connect"&&(
           <div className="space-y-5">
+            {streak.count>0&&(
+              <div className="flex items-center gap-3 bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+                <Flame className="w-5 h-5 text-amber-500 flex-shrink-0"/>
+                <div className="flex-1">
+                  <p className="text-sm font-bold text-slate-900">{streak.count} week{streak.count!==1?"s":""} in a row</p>
+                  <p className="text-xs text-stone-400">Best streak: {streak.best}</p>
+                </div>
+              </div>
+            )}
             {nextDateNight ? (
               <div className="bg-gradient-to-r from-rose-50 to-pink-50 border border-rose-200 rounded-2xl p-4 flex items-center gap-4 shadow-sm">
                 <Heart className="w-6 h-6 text-rose-500 flex-shrink-0"/>
@@ -1466,6 +1440,21 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
                   <div key={p.key} className={"border rounded-xl p-3.5 "+p.bg}>
                     <p className={"text-xs font-bold uppercase tracking-widest mb-1.5 "+p.lCls}>{p.key==="kelly"?"Kelly":"Kevin"} answers</p>
                     <p className="text-sm font-semibold text-slate-900 italic leading-snug">{p.q}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+              <SectionHeader icon={Trophy} title="Wins from last week"/>
+              <p className="text-xs text-stone-500 mb-3 -mt-2">One win each from last week.</p>
+              <div className="space-y-3">
+                {[{key:"kelly",label:"Kelly",cls:"text-rose-600"},{key:"kevin",label:"Kevin",cls:"text-blue-600"}].map(p=>(
+                  <div key={p.key}>
+                    <label className={"text-xs font-bold uppercase tracking-widest "+p.cls}>{p.label}</label>
+                    <textarea value={wins[p.key]||""} onChange={e=>{ const u={...wins,[p.key]:e.target.value}; setWins(u); persist("wins",u); }}
+                      placeholder={p.label+"'s win from last week..."}
+                      className="w-full mt-1.5 text-sm border border-stone-200 rounded-xl px-3 py-2.5 resize-none focus:outline-none focus:border-slate-400 text-slate-900 bg-white"
+                      style={{height:60}}/>
                   </div>
                 ))}
               </div>
