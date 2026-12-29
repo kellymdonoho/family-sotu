@@ -47,6 +47,12 @@ service cloud.firestore {
         && request.resource.data.token.size() <= 4096;
     }
 
+    match /fitness/{uid}/{document=**} {
+      allow read, write: if verified()
+        && request.auth.uid == uid
+        && uid == "8FIUQTF9d7MQFa855oNpiTfwwCz1";
+    }
+
     // Everything else, including the old meta/roles doc, is closed.
   }
 }

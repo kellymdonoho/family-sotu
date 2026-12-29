@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "./firebase";
+import PrivateFitness from "./fitness/PrivateFitness";
 import {
   Calendar, Heart, AlertTriangle, Home, Wrench, Leaf, Save, Utensils,
   Check, ExternalLink, X, ChefHat, RotateCcw, ChevronDown, ChevronLeft, ChevronRight,
   Plus, Star, CheckCircle, Trophy, MessageSquare, Users, Edit,
   Wind, Armchair, Thermometer, Droplets, Shield, Snowflake, Flame, Sparkles,
-  Bug, ThumbsUp, ThumbsDown, ClipboardCheck, ArrowRight, ShoppingCart, Copy, LogOut
+  Bug, ThumbsUp, ThumbsDown, ClipboardCheck, ArrowRight, ShoppingCart, Copy, LogOut, Dumbbell
 } from "lucide-react";
 
 // ── CALENDAR EVENTS ───────────────────────────────────────────────────────────
@@ -204,6 +205,7 @@ function SectionHeader({ icon:Icon, title, count }) {
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────────
 export default function FamilySOUnion({ db, user, role, onSignOut }) {
   const isCalendarOnly = role === "calendar";
+  const canUseFitness = user?.emailVerified && user.uid === "8FIUQTF9d7MQFa855oNpiTfwwCz1";
   const today = useMemo(()=>new Date(),[]);
   const monthIdx = today.getMonth();
   const monthKey = monthIdx+"-"+today.getFullYear();
@@ -765,6 +767,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     {id:"plan",label:"Plan",icon:Utensils},
     {id:"home",label:"Home",icon:Home},
     {id:"connect",label:"Us",icon:Heart},
+    ...(canUseFitness ? [{id:"fitness",label:"Fitness",icon:Dumbbell}] : []),
   ];
   // Calendar-only role sees just the "This Week" tab
   const TABS = isCalendarOnly ? ALL_TABS.filter(t=>t.id==="align") : ALL_TABS;
@@ -820,7 +823,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
             {TABS.map((t,i)=>{
               const Icon=t.icon; const active=tab===t.id; const visited=tabsVisited.has(t.id);
               return (
-                <button key={t.id} onClick={()=>visitTab(t.id)}
+                <button key={t.id} aria-label={t.label} onClick={()=>visitTab(t.id)}
                   className={"flex-1 flex flex-col items-center gap-1 py-3 text-xs font-semibold transition-colors "+(i>0?"border-l border-stone-200 ":"")+(active?"bg-slate-900 text-white":visited?"bg-stone-50 text-slate-700 hover:bg-stone-100":"bg-white text-stone-400 hover:bg-stone-50")}>
                   <div className="relative">
                     <Icon className="w-4 h-4"/>
@@ -836,6 +839,8 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
             })}
           </div>
         </header>
+
+        {tab==="fitness" && canUseFitness && <PrivateFitness key={user.uid} user={user}/>}
 
         {/* ALIGN */}
         {tab==="align"&&(

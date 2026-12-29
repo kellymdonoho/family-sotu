@@ -41,13 +41,19 @@ export default function App() {
   const [emailSigningIn, setEmailSigningIn] = useState(false);
 
   useEffect(() => {
+    let authVersion = 0;
     const unsub = onAuthStateChanged(auth, async (u) => {
+      const version = ++authVersion;
+      setLoading(true);
+      setUser(null);
+      setUserRole(null);
       // Server checks require a verified email. A cached sign-in can predate
       // verification, so refresh it before any database listener starts.
       if (u && !u.emailVerified) {
         try { await u.reload(); await u.getIdToken(true); }
         catch (e) { console.error("Could not refresh sign-in:", e); }
       }
+      if (version !== authVersion) return;
       setUser(u);
       setLoading(false);
       if (u) {
@@ -230,7 +236,7 @@ export default function App() {
           Notifications blocked. Settings → Safari → [this site] → Notifications → Allow
         </div>
       )}
-      <FamilySOUnion db={db} user={user} role={userRole} onSignOut={()=>signOut(auth)}/>
+      <FamilySOUnion key={user.uid} db={db} user={user} role={userRole} onSignOut={()=>signOut(auth)}/>
     </div>
   );
 }
