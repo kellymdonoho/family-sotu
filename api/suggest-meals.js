@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: "ANTHROPIC_API_KEY not set" });
+  if (!apiKey) return res.status(500).json({ error: "Could not get meal suggestions" });
 
   const prompt = `Suggest ${count} easy weeknight dinner ideas for a busy family with young kids.
 Meals they love (lean toward this style): ${liked.length ? liked.join(", ") : "n/a"}.
@@ -64,6 +64,6 @@ Return ONLY minified JSON: {"suggestions":[{"name":"","time":"","note":"","ingre
     res.json({ suggestions });
   } catch (e) {
     console.error("Suggest error:", e);
-    res.status(500).json({ error: e.message });
+    res.status(500).json({ error: "Could not get meal suggestions" });
   }
 }

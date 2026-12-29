@@ -54,11 +54,6 @@ export default function App() {
         const role = getRole(u.email);
         setUserRole(role);
         if (role) checkNotificationStatus(u.uid, u.email);
-        // Parents sync the role map to Firestore so security rules can enforce it
-        if (role === "parent") {
-          setDoc(doc(db, "meta", "roles"), USER_ROLES, { merge: true })
-            .catch(e => console.error("Could not sync roles:", e));
-        }
       } else {
         setUserRole(null);
       }

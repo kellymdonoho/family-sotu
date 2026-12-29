@@ -5,8 +5,44 @@
 //   GOOGLE_CALENDAR_ID    – the family calendar's ID (share it with the account)
 import crypto from "crypto";
 import { requireUser, PARENTS_ONLY } from "./_auth.js";
+import { parseObjectBody } from "./_request.js";
 
 const TZ = "America/Denver";
+const MAX_TITLE_LENGTH = 200;
+const MAX_NOTES_LENGTH = 2000;
+const ALLOWED_WHO = new Set(["family", "Kelly", "Kevin"]);
+
+function isDateKey(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function isOptionalTime(value) {
+  return value == null || value === "" ||
+    (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
+}
+
+// Returns an error message for the caller, or null when the input is usable.
+export function validateEventInput(body) {
+  if (!body) return "Invalid request";
+  const { title, date, allDay, startTime, endTime, notes, who } = body;
+  if (typeof title !== "string" || !title.trim() || !isDateKey(date)) {
+    return "Title and date are required";
+  }
+  if (
+    title.length > MAX_TITLE_LENGTH ||
+    !isOptionalTime(startTime) ||
+    !isOptionalTime(endTime) ||
+    (notes != null && (typeof notes !== "string" || notes.length > MAX_NOTES_LENGTH)) ||
+    (who != null && !ALLOWED_WHO.has(who)) ||
+    (allDay != null && typeof allDay !== "boolean")
+  ) {
+    return "Invalid request";
+  }
+  return null;
+}
 
 const b64url = (input) =>
   Buffer.from(input).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -68,17 +104,18 @@ export default async function handler(req, res) {
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
   const calendarId = process.env.GOOGLE_CALENDAR_ID;
   if (!clientEmail || !rawKey || !calendarId) {
-    return res.status(500).json({ error: "Google Calendar credentials not set" });
+    return res.status(500).json({ error: "Could not add the event." });
   }
   const privateKey = rawKey.replace(/\\n/g, "\n");
 
-  let body = req.body;
-  if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
-  const { title, date, allDay, startTime, endTime, notes, who } = body || {};
-  if (!title || !date) return res.status(400).json({ error: "Title and date are required" });
+  const body = parseObjectBody(req.body);
+  const inputError = validateEventInput(body);
+  if (inputError) return res.status(400).json({ error: inputError });
+  const { title, date, allDay, startTime, endTime, notes, who } = body;
 
   // Attribute the event so the read side can color-code it by person
-  const summary = who && who !== "family" ? `${who} - ${title}` : title;
+  const cleanTitle = title.trim();
+  const summary = who && who !== "family" ? `${who} - ${cleanTitle}` : cleanTitle;
 
   let start, end;
   if (allDay || !startTime) {
@@ -106,6 +143,6 @@ export default async function handler(req, res) {
     res.json({ ok: true, id: data.id, htmlLink: data.htmlLink });
   } catch (e) {
     console.error("Create event error:", e);
-    res.status(500).json({ error: e.message });
+    res.status(500).json({ error: "Could not add the event." });
   }
 }

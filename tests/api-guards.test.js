@@ -4,6 +4,8 @@ import { boundedStringList, parseObjectBody } from "../api/_request.js";
 import { createRateLimiter } from "../api/_rate-limit.js";
 import suggestMeals from "../api/suggest-meals.js";
 import instacart from "../api/instacart.js";
+import calendar from "../api/calendar.js";
+import createEvent, { validateEventInput } from "../api/create-event.js";
 
 function createResponse() {
   return {
@@ -56,12 +58,31 @@ test("rate limiter enforces a sliding per-key window", () => {
   assert.deepEqual(check("kelly", 2, 1_000, 1_000), { allowed: true, retryAfterSeconds: 0 });
 });
 
-test("meal suggestions and Instacart reject unauthenticated requests", async () => {
-  for (const handler of [suggestMeals, instacart]) {
+test("API endpoints reject unauthenticated requests", async () => {
+  for (const handler of [suggestMeals, instacart, calendar, createEvent]) {
     const res = createResponse();
     await handler({ method: "POST", headers: {}, body: {} }, res);
     assert.equal(res.statusCode, 401);
     assert.equal(res.headers["Cache-Control"], "private, no-store");
     assert.equal(res.headers.Vary, "Authorization");
   }
+});
+
+test("calendar events accept the app's form and reject malformed input", () => {
+  const form = { title: "Dentist", date: "2027-01-05", allDay: false, startTime: "18:00", endTime: "", notes: "", who: "family" };
+  assert.equal(validateEventInput(form), null);
+  assert.equal(validateEventInput({ ...form, allDay: true, startTime: "" }), null);
+  assert.equal(validateEventInput({ title: "Dentist", date: "2027-01-05" }), null);
+  assert.equal(validateEventInput({ ...form, title: "x".repeat(200) }), null);
+
+  assert.equal(validateEventInput(null), "Invalid request");
+  assert.equal(validateEventInput({ ...form, title: "  " }), "Title and date are required");
+  assert.equal(validateEventInput({ ...form, date: "2027-02-30" }), "Title and date are required");
+  assert.equal(validateEventInput({ ...form, date: "2027-01-05T00:00" }), "Title and date are required");
+  assert.equal(validateEventInput({ ...form, title: "x".repeat(201) }), "Invalid request");
+  assert.equal(validateEventInput({ ...form, startTime: "25:00" }), "Invalid request");
+  assert.equal(validateEventInput({ ...form, endTime: "6pm" }), "Invalid request");
+  assert.equal(validateEventInput({ ...form, notes: "x".repeat(2001) }), "Invalid request");
+  assert.equal(validateEventInput({ ...form, who: "Nana" }), "Invalid request");
+  assert.equal(validateEventInput({ ...form, allDay: "yes" }), "Invalid request");
 });

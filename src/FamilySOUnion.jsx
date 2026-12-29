@@ -365,6 +365,8 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
       console.error("Firestore error (current week):",err);
       setSyncStatus("synced");
     });
+    // The calendar-only role may read only the weekly docs.
+    if (isCalendarOnly) return ()=>{ clearTimeout(timeout); unsubCurr(); };
     // Last week (for Debrief)
     const lastRef = doc(db,"sou",lastWeekId);
     const unsubLast = onSnapshot(lastRef,(snap)=>{
@@ -391,7 +393,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
       if(snap.exists()) setMealRatings(snap.data().ratings||{});
     },(err)=>console.error("Firestore error (ratings):",err));
     return ()=>{ clearTimeout(timeout); unsubCurr(); unsubLast(); unsubHouse(); unsubStreak(); unsubRecipes(); unsubRatings(); };
-  },[db,weekId,lastWeekId,monthKey]);
+  },[db,weekId,lastWeekId,monthKey,isCalendarOnly]);
 
   // Sync mealEdits with meals from Firestore
   useEffect(()=>{

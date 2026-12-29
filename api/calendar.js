@@ -222,7 +222,7 @@ export default async function handler(req, res) {
   if (!(await requireUser(req, res, ALL_FAMILY))) return;
   const icalUrl = process.env.ICAL_URL;
   if (!icalUrl) {
-    return res.status(500).json({ error: "ICAL_URL environment variable not set" });
+    return res.status(500).json({ error: "Calendar unavailable" });
   }
   try {
     const response = await fetch(icalUrl);
@@ -232,6 +232,6 @@ export default async function handler(req, res) {
     res.json({ events, fetched: new Date().toISOString() });
   } catch (e) {
     console.error("Calendar error:", e);
-    res.status(500).json({ error: e.message });
+    res.status(500).json({ error: "Calendar unavailable" });
   }
 }

@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Account IDs are fixed per Firebase account, unlike email addresses.
-    // Keep in sync with api/_auth.js.
+    // Keep in sync with api/_auth.js and functions/index.js.
     function verified() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
@@ -23,9 +23,30 @@ service cloud.firestore {
       ];
     }
 
-    match /{document=**} {
+    // Weekly meeting doc. The calendar view reads logistics from it.
+    match /sou/{weekId} {
       allow read: if isFamilyMember();
       allow write: if isParent();
     }
+
+    match /house/{monthKey} {
+      allow read, write: if isParent();
+    }
+
+    match /meta/{docId} {
+      allow read, write: if isParent() && docId in ["streak", "recipes", "ratings"];
+    }
+
+    // Each person manages only their own notification token. Cloud Functions
+    // use the Admin SDK and are not limited by these rules.
+    match /fcm_tokens/{uid} {
+      allow read, delete: if isFamilyMember() && request.auth.uid == uid;
+      allow create, update: if isFamilyMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["token", "email", "updatedAt"])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() <= 4096;
+    }
+
+    // Everything else, including the old meta/roles doc, is closed.
   }
 }

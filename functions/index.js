@@ -1,5 +1,5 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onCall } = require("firebase-functions/v2/https");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -8,12 +8,15 @@ initializeApp();
 
 const APP_URL = "https://family-sotu.vercel.app";
 
-// Map person name → email so we can look up FCM tokens
-const EMAIL_BY_NAME = {
-  Kelly: "kellymdonoho@gmail.com",
-  Kevin: "kdonoho1@gmail.com",
-  "Nana & Grumpa": "donna_durham@yahoo.com",
+// Firebase account IDs. Tokens are stored at fcm_tokens/{uid}, and only the
+// account owner can write that doc. Keep in sync with firestore.rules.
+const UID_BY_NAME = {
+  Kelly: "8FIUQTF9d7MQFa855oNpiTfwwCz1",
+  Kevin: "J5wNTDQhHlNvXe7Y5HSUg2V44bd2",
+  "Nana & Grumpa": "Kxq3pJjydkestKZcNOP71JXk2eT2",
 };
+const PARENT_UIDS = new Set([UID_BY_NAME.Kelly, UID_BY_NAME.Kevin]);
+const WEEK_ID_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAY_FULL = { 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday" };
@@ -77,14 +80,16 @@ exports.sundayMeetingReminder = onSchedule(
 // meeting. Reads the week's logistics from Firestore, figures out who picks
 // up Lily each weekday, and sends each person a reminder with their days.
 exports.sendPickupReminders = onCall(async (request) => {
-  // Only authenticated users can trigger this
   if (!request.auth) {
-    throw new Error("UNAUTHENTICATED: You must be signed in.");
+    throw new HttpsError("unauthenticated", "Not authorized");
+  }
+  if (!PARENT_UIDS.has(request.auth.uid) || request.auth.token?.email_verified !== true) {
+    throw new HttpsError("permission-denied", "Not authorized");
   }
 
   const weekId = request.data?.weekId;
-  if (!weekId) {
-    throw new Error("INVALID_ARGUMENT: weekId is required.");
+  if (typeof weekId !== "string" || !WEEK_ID_PATTERN.test(weekId)) {
+    throw new HttpsError("invalid-argument", "Invalid request");
   }
 
   const db = getFirestore();
@@ -127,7 +132,7 @@ exports.sendPickupReminders = onCall(async (request) => {
     }
   });
 
-  const people = Object.keys(pickupDays).filter((p) => EMAIL_BY_NAME[p]);
+  const people = Object.keys(pickupDays).filter((p) => UID_BY_NAME[p]);
   if (!people.length) {
     return { ok: false, message: "No pick-up assignments found." };
   }
@@ -136,17 +141,10 @@ exports.sendPickupReminders = onCall(async (request) => {
   const results = [];
 
   for (const person of people) {
-    const email = EMAIL_BY_NAME[person];
     const days = pickupDays[person];
 
-    // Look up this person's FCM token by email
-    const tokenSnap = await db.collection("fcm_tokens").where("email", "==", email).limit(1).get();
-    if (tokenSnap.empty) {
-      results.push({ person, status: "no_token" });
-      continue;
-    }
-
-    const token = tokenSnap.docs[0].data().token;
+    const tokenDoc = await db.collection("fcm_tokens").doc(UID_BY_NAME[person]).get();
+    const token = tokenDoc.exists ? tokenDoc.data().token : null;
     if (!token) {
       results.push({ person, status: "no_token" });
       continue;
@@ -188,7 +186,8 @@ exports.sendPickupReminders = onCall(async (request) => {
       const resp = await messaging.send(message);
       results.push({ person, status: "sent", messageId: resp });
     } catch (e) {
-      results.push({ person, status: "error", error: e.message });
+      console.error(`Pick-up reminder failed for ${person}:`, e);
+      results.push({ person, status: "error" });
     }
   }
 

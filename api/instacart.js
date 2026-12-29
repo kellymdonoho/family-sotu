@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.INSTACART_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: "INSTACART_API_KEY not set" });
+  if (!apiKey) return res.status(500).json({ error: "Could not create the Instacart list" });
   const base = process.env.INSTACART_BASE || "https://connect.instacart.com";
 
   // Instacart matches on product name; strip our quantity suffix ("Lettuce, 1 head" -> "Lettuce")
@@ -59,6 +59,6 @@ export default async function handler(req, res) {
     res.json({ url: data.products_link_url });
   } catch (e) {
     console.error("Instacart error:", e);
-    res.status(500).json({ error: e.message });
+    res.status(500).json({ error: "Could not create the Instacart list" });
   }
 }
