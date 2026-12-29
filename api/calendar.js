@@ -96,6 +96,30 @@ function parseIcal(text) {
   const unfolded = text.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
   const events = [];
   const blocks = unfolded.split("BEGIN:VEVENT");
+  const cancelledOccurrences = new Map();
+
+  blocks.slice(1).forEach(block => {
+    const endIdx = block.indexOf("END:VEVENT");
+    if (endIdx === -1) return;
+    const evt = block.slice(0, endIdx);
+    const getField = (name) => {
+      const line = evt.split(/\r?\n/).find(value =>
+        value.startsWith(name + ":") || value.startsWith(name + ";")
+      );
+      return line ? line.split(":").slice(1).join(":").trim() : "";
+    };
+    const status = getField("STATUS");
+    const uid = getField("UID");
+    const recurrenceId = getField("RECURRENCE-ID");
+    if (status === "CANCELLED" && uid && recurrenceId) {
+      const date = parseExceptionDates([recurrenceId])[0];
+      if (date) {
+        const dates = cancelledOccurrences.get(uid) || new Set();
+        dates.add(date);
+        cancelledOccurrences.set(uid, dates);
+      }
+    }
+  });
 
   blocks.slice(1).forEach(block => {
     const endIdx = block.indexOf("END:VEVENT");
@@ -166,8 +190,11 @@ function parseIcal(text) {
     if (lower.includes("kelly") && !lower.includes("kevin")) who = "Kelly";
     else if (lower.includes("kevin") && !lower.includes("kelly")) who = "Kevin";
 
+    const cancelledDates = cancelledOccurrences.get(uid) || new Set();
     const occurrenceDates = expandDates(dateStr, recurrence)
-      .filter(occurrenceDate => !excludedDates.has(occurrenceDate));
+      .filter(occurrenceDate =>
+        !excludedDates.has(occurrenceDate) && !cancelledDates.has(occurrenceDate)
+      );
     const baseId = uid || Math.random().toString(36).slice(2);
     occurrenceDates.forEach((occurrenceDate, index) => {
       events.push({
