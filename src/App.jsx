@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { auth, googleProvider, db, messaging, requestNotificationPermission, onMessage } from "./firebase";
-import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
+import { signInWithPopup, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import FamilySOUnion from "./FamilySOUnion";
 import { Heart, Bell, BellOff, Mail } from "lucide-react";
@@ -41,7 +41,13 @@ export default function App() {
   const [emailSigningIn, setEmailSigningIn] = useState(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      // Server checks require a verified email. A cached sign-in can predate
+      // verification, so refresh it before any database listener starts.
+      if (u && !u.emailVerified) {
+        try { await u.reload(); await u.getIdToken(true); }
+        catch (e) { console.error("Could not refresh sign-in:", e); }
+      }
       setUser(u);
       setLoading(false);
       if (u) {
@@ -113,15 +119,13 @@ export default function App() {
     }
   };
 
-  const signInWithEmail = async (isSignUp) => {
+  const signInWithEmail = async () => {
     setError(null);
     setEmailSigningIn(true);
     try {
       const { email, password } = emailForm;
       if (!email || !password) { setError("Enter your email and password."); return; }
-      const result = isSignUp
-        ? await createUserWithEmailAndPassword(auth, email, password)
-        : await signInWithEmailAndPassword(auth, email, password);
+      const result = await signInWithEmailAndPassword(auth, email, password);
       const role = getRole(result.user.email);
       if (!role) {
         await signOut(auth);
@@ -179,13 +183,9 @@ export default function App() {
                 placeholder="Password"
                 className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-slate-400"/>
             </div>
-            <button onClick={()=>signInWithEmail(false)} disabled={emailSigningIn}
+            <button onClick={signInWithEmail} disabled={emailSigningIn}
               className="w-full mt-4 py-3 bg-slate-900 text-white text-sm font-bold rounded-xl hover:bg-slate-800 disabled:opacity-40 transition-colors">
               {emailSigningIn ? "Signing in..." : "Sign in"}
-            </button>
-            <button onClick={()=>signInWithEmail(true)} disabled={emailSigningIn}
-              className="w-full mt-2 py-2.5 bg-white border border-stone-300 text-slate-700 text-sm font-semibold rounded-xl hover:bg-stone-50 disabled:opacity-40 transition-colors">
-              Create account
             </button>
             <button onClick={() => { setError(null); setSignInMode("google"); setEmailForm({email:"",password:""}); }}
               className="mt-3 text-xs text-stone-500 hover:text-slate-700 font-semibold underline underline-offset-2">

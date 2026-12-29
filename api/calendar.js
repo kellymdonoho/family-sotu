@@ -1,6 +1,8 @@
 // Vercel serverless function — fetches family calendar iCal and returns JSON
 // The ICAL_URL env var stays server-side (no VITE_ prefix) so it never reaches the browser
 
+import { requireUser, ALL_FAMILY } from "./_auth.js";
+
 function addDays(dateKey, days) {
   const date = new Date(`${dateKey}T12:00:00`);
   date.setDate(date.getDate() + days);
@@ -217,6 +219,7 @@ function parseIcal(text) {
 }
 
 export default async function handler(req, res) {
+  if (!(await requireUser(req, res, ALL_FAMILY))) return;
   const icalUrl = process.env.ICAL_URL;
   if (!icalUrl) {
     return res.status(500).json({ error: "ICAL_URL environment variable not set" });
@@ -226,8 +229,6 @@ export default async function handler(req, res) {
     if (!response.ok) throw new Error(`iCal fetch failed: ${response.status}`);
     const text = await response.text();
     const events = parseIcal(text);
-    // Cache for 5 minutes so every page load doesn't hit Google
-    res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=60");
     res.json({ events, fetched: new Date().toISOString() });
   } catch (e) {
     console.error("Calendar error:", e);

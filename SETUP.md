@@ -223,40 +223,20 @@ const USER_ROLES = {
 ```
 4. Upload the changed file to GitHub (or push via git). Vercel redeploys in ~60 seconds.
 
-### Step 3: Have the family member create an account (1 min)
+### Step 3: Create their account (5 min)
 
-1. They open your app URL in a browser
-2. On the sign-in screen, tap **"Sign in with email instead"**
-3. They enter their email and a password → tap **Create account**
-4. They're signed in and see only the calendar/drop-off schedule
+Self sign-up is turned off (Firebase Console → Authentication → Settings → User actions), and access is tied to account IDs, not just emails.
+
+1. In **Firebase Console → Authentication → Users**, click **Add user** and enter their email and a temporary password
+2. Confirm they own the email, then mark it verified (unverified emails are denied by the server)
+3. Add their account ID (User UID) to `ROLE_BY_UID` in `api/_auth.js` and to the lists in `firestore.rules`, then deploy the rules and push the code
+4. They open the app, tap **"Sign in with email instead"**, and sign in
 
 > **Note:** The first time a parent signs in after the update, the app automatically syncs the `USER_ROLES` map to Firestore so server-side security rules can enforce it (see below).
 
-### Step 4 (recommended): Lock down Firestore rules (5 min)
+### Step 4: Database rules
 
-By default, the app hides restricted tabs in the UI, but the database itself allows any signed-in user to read/write. To enforce the role restriction at the database level too:
-
-1. Go to **Firebase Console → Firestore Database → Rules**
-2. Replace everything with:
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function roleOf() {
-      return request.auth != null && exists(/databases/$(database)/documents/meta/roles)
-        ? get(/databases/$(database)/documents/meta/roles).data[request.auth.token.email]
-        : null;
-    }
-    match /{document=**} {
-      allow read: if roleOf() != null;
-      allow write: if roleOf() == 'parent';
-    }
-  }
-}
-```
-3. Click **Publish**
-
-> **Important:** A parent must sign in at least once BEFORE publishing these rules. The app creates the `meta/roles` document automatically on parent sign-in. If you publish the rules before that, all reads/writes will be denied (the document won't exist yet). If that happens, temporarily revert to the old rules, sign in as a parent, then re-publish.
+Database rules live in `firestore.rules` in this repository and are deployed with `firebase deploy --only firestore:rules`. They allow only the listed account IDs with verified emails. Do not paste older email-based rules into the console; they would weaken access control.
 
 ---
 

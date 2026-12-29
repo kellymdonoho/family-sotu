@@ -240,11 +240,17 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
   const [eventSaving,setEventSaving]      = useState(false);
   const [eventError,setEventError]        = useState("");
 
+  // Server endpoints verify this Firebase ID token before responding.
+  const apiFetch = useCallback(async (url, opts = {}) => {
+    const token = await user.getIdToken();
+    return fetch(url, { ...opts, headers: { ...(opts.headers || {}), authorization: `Bearer ${token}` } });
+  },[user]);
+
   // Fetch calendar from Vercel serverless function (reads iCal privately server-side)
   const fetchCalendar = useCallback(async () => {
     setCalLoading(true);
     try {
-      const res = await fetch("/api/calendar");
+      const res = await apiFetch("/api/calendar");
       if(!res.ok) throw new Error("Calendar fetch failed: "+res.status);
       const data = await res.json();
       const events = data.events || [];
@@ -257,7 +263,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
       }
     } catch(e){ console.error("Calendar error:",e); }
     setCalLoading(false);
-  },[]);
+  },[apiFetch]);
   useEffect(()=>{ fetchCalendar(); },[fetchCalendar]);
 
   const submitEvent = async()=>{
@@ -265,7 +271,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     if(!title||!eventForm.date){ setEventError("Add a title and date."); return; }
     setEventSaving(true); setEventError("");
     try {
-      const res=await fetch("/api/create-event",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...eventForm,title})});
+      const res=await apiFetch("/api/create-event",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...eventForm,title})});
       const data=await res.json();
       if(!res.ok||!data.ok) throw new Error(data.error||"Could not add the event.");
       setEventForm({title:"",date:"",allDay:false,startTime:"18:00",endTime:"",notes:"",who:"family"});
@@ -636,7 +642,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
       const liked=Object.entries(mealRatings).filter(([,v])=>v==="liked").map(([k])=>k);
       const disliked=Object.entries(mealRatings).filter(([,v])=>v==="disliked").map(([k])=>k);
       const recent=Object.values(meals).filter(Boolean);
-      const res=await fetch("/api/suggest-meals",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({liked,disliked,recent})});
+      const res=await apiFetch("/api/suggest-meals",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({liked,disliked,recent})});
       const data=await res.json();
       if(!res.ok) throw new Error(data.error||"Request failed");
       setAiSuggestions(data.suggestions||[]);
@@ -663,7 +669,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     setInstacartLoading(true); setInstacartError("");
     try {
       const items=Object.entries(groceryList).filter(([cat])=>cat!=="Add manually").flatMap(([,arr])=>arr);
-      const res=await fetch("/api/instacart",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items})});
+      const res=await apiFetch("/api/instacart",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items})});
       const data=await res.json();
       if(!res.ok) throw new Error(data.error||"Request failed");
       if(data.url) window.open(data.url,"_blank","noopener");

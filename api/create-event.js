@@ -4,6 +4,7 @@
 //   GOOGLE_PRIVATE_KEY    – the service account private key (with \n escapes)
 //   GOOGLE_CALENDAR_ID    – the family calendar's ID (share it with the account)
 import crypto from "crypto";
+import { requireUser, PARENTS_ONLY } from "./_auth.js";
 
 const TZ = "America/Denver";
 
@@ -61,6 +62,7 @@ function nextDay(dateStr) {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (!(await requireUser(req, res, PARENTS_ONLY))) return;
 
   const clientEmail = process.env.GOOGLE_CLIENT_EMAIL;
   const rawKey = process.env.GOOGLE_PRIVATE_KEY;
