@@ -21,6 +21,23 @@ function parseRule(raw) {
   }));
 }
 
+function parseExceptionDates(rawValues) {
+  return rawValues.flatMap(raw => raw.split(",")).map(value => {
+    const clean = value.includes(":") ? value.split(":").pop() : value;
+    if (!clean) return null;
+    if (!clean.includes("T")) {
+      return `${clean.slice(0,4)}-${clean.slice(4,6)}-${clean.slice(6,8)}`;
+    }
+    const yr = clean.slice(0,4), mo = clean.slice(4,6), dy = clean.slice(6,8);
+    const hr = clean.slice(9,11), mn = clean.slice(11,13);
+    if (clean.endsWith("Z")) {
+      return new Date(`${yr}-${mo}-${dy}T${hr}:${mn}:00Z`)
+        .toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+    }
+    return `${yr}-${mo}-${dy}`;
+  }).filter(Boolean);
+}
+
 const HIDDEN_EVENT_PATTERNS = [
   /\byoga\b/i,
   /\bpilates\b/i,
@@ -95,6 +112,9 @@ function parseIcal(text) {
       }
       return "";
     };
+    const getFields = (name) => evt.split(/\r?\n/)
+      .filter(line => line.startsWith(name + ":") || line.startsWith(name + ";"))
+      .map(line => line.split(":").slice(1).join(":").trim());
 
     const summary     = getField("SUMMARY");
     const dtstartRaw  = getField("DTSTART");
@@ -103,6 +123,7 @@ function parseIcal(text) {
     const description = getField("DESCRIPTION");
     const location    = getField("LOCATION");
     const recurrence  = getField("RRULE");
+    const excludedDates = new Set(parseExceptionDates(getFields("EXDATE")));
 
     if (
       status === "CANCELLED" ||
@@ -145,7 +166,8 @@ function parseIcal(text) {
     if (lower.includes("kelly") && !lower.includes("kevin")) who = "Kelly";
     else if (lower.includes("kevin") && !lower.includes("kelly")) who = "Kevin";
 
-    const occurrenceDates = expandDates(dateStr, recurrence);
+    const occurrenceDates = expandDates(dateStr, recurrence)
+      .filter(occurrenceDate => !excludedDates.has(occurrenceDate));
     const baseId = uid || Math.random().toString(36).slice(2);
     occurrenceDates.forEach((occurrenceDate, index) => {
       events.push({
