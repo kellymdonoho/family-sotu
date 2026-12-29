@@ -327,11 +327,7 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
   const [showAddRecipe,setShowAddRecipe]= useState(false);
   const [recipeForm,setRecipeForm]      = useState({name:"",url:"",time:"",ingredients:""});
 
-  // AI (Phase 3): recipe import + meal suggestions
-  const [importing,setImporting]        = useState(false);
-  const [importError,setImportError]    = useState("");
-  const [showImportText,setShowImportText] = useState(false);
-  const [importText,setImportText]      = useState("");
+  // AI (Phase 3): meal suggestions
   const [aiSuggestions,setAiSuggestions]= useState([]);
   const [aiLoading,setAiLoading]        = useState(false);
   const [aiError,setAiError]            = useState("");
@@ -617,23 +613,6 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
     const u=recipes.filter(r=>r.id!==id);
     setRecipes(u);
     try { await setDoc(doc(db,"meta","recipes"),{list:u},{merge:true}); } catch(e){ console.error(e); }
-  };
-
-  const importRecipe = async(payload)=>{
-    setImporting(true); setImportError("");
-    try {
-      const res=await fetch("/api/import-recipe",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
-      const data=await res.json();
-      if(!res.ok) throw new Error(data.error||"Import failed");
-      if(!data.name && (!data.ingredients||!data.ingredients.length)) throw new Error("Couldn't find a recipe there. Try pasting the text instead.");
-      setRecipeForm(f=>({
-        name:data.name||f.name,
-        url:payload.url||f.url,
-        time:data.time||f.time,
-        ingredients:(data.ingredients||[]).join("\n")||f.ingredients,
-      }));
-    } catch(e){ setImportError(e.message); }
-    setImporting(false);
   };
 
   const fetchSuggestions = async()=>{
@@ -1326,30 +1305,6 @@ export default function FamilySOUnion({ db, user, role, onSignOut }) {
                         placeholder="Time"
                         className="w-20 text-sm border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-slate-400 text-slate-900 bg-white"/>
                     </div>
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <button onClick={()=>importRecipe({url:recipeForm.url})} disabled={importing||!recipeForm.url.trim()}
-                        className="flex items-center gap-1.5 px-3 py-1.5 border border-blue-200 bg-blue-50 text-blue-600 text-xs font-bold rounded-xl hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                        {importing?<div className="w-3.5 h-3.5 border border-blue-600 border-t-transparent rounded-full animate-spin"/>:<Sparkles className="w-3.5 h-3.5"/>}
-                        Import from link
-                      </button>
-                      <button onClick={()=>setShowImportText(v=>!v)} className="text-xs font-semibold text-stone-500 hover:text-slate-900">
-                        {showImportText?"hide paste box":"or paste text"}
-                      </button>
-                    </div>
-                    {showImportText&&(
-                      <div className="space-y-2">
-                        <textarea value={importText} onChange={e=>setImportText(e.target.value)}
-                          placeholder="Paste the full recipe text here, then Extract..."
-                          className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2 resize-none focus:outline-none focus:border-slate-400 text-slate-900 bg-white"
-                          style={{height:80}}/>
-                        <button onClick={()=>importRecipe({text:importText})} disabled={importing||!importText.trim()}
-                          className="flex items-center gap-1.5 px-3 py-1.5 border border-blue-200 bg-blue-50 text-blue-600 text-xs font-bold rounded-xl hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                          {importing?<div className="w-3.5 h-3.5 border border-blue-600 border-t-transparent rounded-full animate-spin"/>:<Sparkles className="w-3.5 h-3.5"/>}
-                          Extract from text
-                        </button>
-                      </div>
-                    )}
-                    {importError&&<p className="text-xs text-rose-600">{importError}</p>}
                     <textarea value={recipeForm.ingredients} onChange={e=>setRecipeForm(f=>({...f,ingredients:e.target.value}))}
                       placeholder="Ingredients, one per line (feeds the grocery list)"
                       className="w-full text-sm border border-stone-200 rounded-xl px-3 py-2 resize-none focus:outline-none focus:border-slate-400 text-slate-900 bg-white"
