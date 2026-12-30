@@ -255,7 +255,7 @@ const MENU_SYSTEM = `You pick the 2 best orders from a restaurant menu for someo
 function coachSystem(instructions) {
   return `You are the coach inside a private fitness app. Follow the owner's coach instructions below.
 Rules that always apply:
-- Use only numbers that appear in FACTS or in the instructions. If something isn't logged, say so. Never make up logged values, weights, or totals. The app shows the facts next to your reply.
+- Use only numbers that appear in FACTS or in the instructions. Don't do your own arithmetic: use the totals and remaining amounts given. If something isn't logged, say so. Never make up logged values, weights, or totals. The app shows the facts next to your reply.
 - Be brief: message at most 120 words. nextAction is one specific next step.
 - You cannot change anything. Put any change in suggestions; the owner approves each one. Use 0 or "" for fields a suggestion type doesn't use. At most 3 suggestions; use [] if none.
   dayTargets: change today's calorie and/or protein target (calories, protein).

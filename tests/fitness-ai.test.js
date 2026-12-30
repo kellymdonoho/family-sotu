@@ -45,7 +45,7 @@ test("facts come from logs and plan, not Claude", () => {
   const facts = todayFacts(profile, days, TODAY);
   assert.deepEqual(facts.targets, { calories: 2000, protein: 120, proteinWin: 100, water: 80 });
   assert.deepEqual(facts.logged, { calories: 300, protein: 25, water: 0, unknownProtein: false });
-  assert.deepEqual(remainingToday(facts), { calories: 1700, protein: 95 });
+  assert.deepEqual(remainingToday(facts), { calories: 1700, protein: 95, water: 80 });
   assert.equal(facts.lifts[0].sets, 3);
   assert.deepEqual(facts.lifts[0].exercises.map((e) => e.load), ["2 x 20 lb", "30 lb", "bodyweight"]);
   const week = weeklyFacts(profile, days, TODAY);

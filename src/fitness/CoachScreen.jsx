@@ -33,7 +33,7 @@ function FactsPanel({ facts }) {
         <Line label="Protein">{t.logged.protein} of {show(t.targets.protein, " g")}{t.logged.unknownProtein ? " (some unknown)" : ""}</Line>
         <Line label="Water">{t.logged.water} of {show(t.targets.water, " oz")}</Line>
         {now && <Line label="Now">{now}</Line>}
-        {remaining && <Line label="Left today">{show(remaining.calories, " cal")} · {show(remaining.protein, " g protein")}</Line>}
+        {remaining && <Line label="Left today">{show(remaining.calories, " cal")} · {show(remaining.protein, " g protein")}{remaining.water != null ? ` · ${remaining.water} oz water` : ""}</Line>}
         {t.lifts.map((l) => (
           <div key={l.sessionId} className="text-xs pt-1">
             <p className="font-semibold text-slate-900">{l.name} · {l.time} · {l.week}: {l.sets} sets, stop {l.effort}{l.done ? " · done" : ""}</p>

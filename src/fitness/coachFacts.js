@@ -82,6 +82,7 @@ export function remainingToday(facts) {
   return {
     calories: targets.calories == null ? null : Math.round(targets.calories - logged.calories),
     protein: targets.protein == null ? null : Math.round(targets.protein - logged.protein),
+    water: targets.water == null ? null : Math.max(0, Math.round(targets.water - logged.water)),
   };
 }
 
