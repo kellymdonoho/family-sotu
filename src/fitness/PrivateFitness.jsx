@@ -17,7 +17,7 @@ export default function PrivateFitness({ user }) {
       connectFirestoreEmulator(db, "127.0.0.1", 8080);
     }
     updateCurrentUser(auth, user).then(() => {
-      if (active) setClient({ db, uid: user.uid });
+      if (active) setClient({ db, uid: user.uid, getToken: () => auth.currentUser.getIdToken() });
     }).catch(() => { if (active) setFailed(true); });
     return () => {
       active = false;

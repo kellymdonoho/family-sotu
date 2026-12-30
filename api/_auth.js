@@ -17,7 +17,7 @@ const JWKS = createRemoteJWKSet(new URL(
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 ));
 
-async function verifyRequest(req) {
+export async function verifyRequest(req) {
   const header = req.headers?.authorization || "";
   const match = header.match(/^Bearer (.+)$/);
   if (!match) return null;

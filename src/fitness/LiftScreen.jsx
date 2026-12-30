@@ -24,7 +24,7 @@ function usesWeight(ex) {
   return ex.implement === "dumbbell" || ex.implement === "kettlebell" || ex.implement === "other" || ex.implement === "ankle";
 }
 
-function freshLog(workout, rx, profile, originDate) {
+export function freshLog(workout, rx, profile, originDate) {
   const exercises = {};
   for (const ex of workout?.exercises || []) {
     if (!exerciseActive(profile, ex, originDate)) continue;
@@ -154,6 +154,18 @@ export default function LiftScreen({ ctx, sessionId, setSessionId }) {
         {originDate !== date && <p className="text-xs text-blue-700">Moved from {formatDate(originDate)}; keeps that day's sets and effort.</p>}
         {profile.warmupMin ? <p className="text-xs text-stone-500 mt-1">Start with a {profile.warmupMin}-minute easy warm-up.</p> : null}
         {!workout && <p className="text-xs text-rose-600 mt-1">This workout no longer exists in Settings.</p>}
+        {saved?.short && (
+          <div className="mt-2 text-xs text-blue-800 bg-blue-50 rounded-xl p-2.5">
+            <p>Short version approved from Coach. Your workout plan is unchanged.</p>
+            {workout && !Object.values(saved.exercises || {}).some((e) => (e.sets || []).some((s) => Number(s.reps) > 0)) && (
+              <Button small variant="secondary" className="mt-1.5" onClick={() => {
+                const full = { workoutId: session.workoutId, originDate, ...freshLog(workout, rx, profile, originDate) };
+                setLog(full);
+                void ctx.saveLift(date, session.id, full);
+              }}>Restore full workout</Button>
+            )}
+          </div>
+        )}
       </Card>
       {workout && log && workout.exercises.filter((ex) => exerciseActive(profile, ex, originDate) || log.exercises?.[ex.id]).map((ex) => (
         <ExerciseBlock key={ex.id} ctx={ctx} profile={profile} date={date} workoutId={session.workoutId} ex={ex}

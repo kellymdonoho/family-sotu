@@ -3,6 +3,7 @@ import { Droplets, Star, RotateCcw, Plus, Trash2, Utensils } from "lucide-react"
 import { addDays, formatTime, newId, routineForDay } from "./logic";
 import { Button, Card, Field, inputCls, numOrNull } from "./ui";
 import { RoutineRow, TargetSummary, useDay } from "./TodayScreen";
+import EstimateCard from "./EstimateCard";
 
 export const WATER_AMOUNTS = [8, 16, 24, 32, 40];
 
@@ -66,6 +67,7 @@ export default function FoodScreen({ ctx }) {
   const skips = day.routineSkips || {};
   const [manual, setManual] = useState(false);
   const [saveFav, setSaveFav] = useState(false);
+  const [restaurant, setRestaurant] = useState(false);
   const [editing, setEditing] = useState(null);
   const time = date === today ? nowTime() : null;
 
@@ -122,16 +124,21 @@ export default function FoodScreen({ ctx }) {
         </Card>
       )}
 
+      <EstimateCard ctx={ctx} date={date} defaultTime={time} />
+
       <Card title="Add food" icon={Plus}>
         {!manual ? <Button onClick={() => setManual(true)} className="w-full"><Plus className="w-4 h-4" />Manual entry</Button> : (
           <>
             <label className="flex items-center gap-2 text-xs text-stone-600">
               <input type="checkbox" checked={saveFav} onChange={(e) => setSaveFav(e.target.checked)} /> Also save as a favorite
             </label>
+            <label className="flex items-center gap-2 text-xs text-stone-600 mt-1">
+              <input type="checkbox" checked={restaurant} onChange={(e) => setRestaurant(e.target.checked)} /> Restaurant meal
+            </label>
             <FoodEditor withTime entry={{ time }} saveLabel="Add" onCancel={() => setManual(false)} onSave={async (patch) => {
-              await ctx.logFood(date, patch);
+              await ctx.logFood(date, restaurant ? { ...patch, restaurant: true } : patch);
               if (saveFav) await ctx.saveProfile({ favorites: [...(ctx.baseProfile.favorites || []), { id: newId("fav"), name: patch.name, calories: patch.calories, protein: patch.protein }] });
-              setManual(false); setSaveFav(false);
+              setManual(false); setSaveFav(false); setRestaurant(false);
             }} />
           </>
         )}
@@ -143,9 +150,15 @@ export default function FoodScreen({ ctx }) {
             <div key={f.id}>
               <button onClick={() => setEditing(editing === f.id ? null : f.id)} className="w-full flex items-center gap-2 text-left px-3 py-2 rounded-xl bg-stone-50 hover:bg-stone-100">
                 <span className="text-xs text-stone-400 w-16">{f.time ? formatTime(f.time) : "—"}</span>
-                <span className="flex-1 text-sm text-slate-900">{f.name}</span>
+                <span className="flex-1 text-sm text-slate-900">{f.name}{f.restaurant && <span className="ml-1.5 text-[10px] font-bold text-amber-700 bg-amber-50 rounded px-1">Restaurant</span>}</span>
                 <span className="text-xs text-stone-500">{f.calories ?? "?"} cal · {f.protein ?? "?"} g</span>
               </button>
+              {editing === f.id && f.items?.length > 0 && (
+                <ul className="mt-1 px-3 text-xs text-stone-500 space-y-0.5">
+                  {f.items.map((i, n) => <li key={n}>{i.name}{i.portion ? ` (${i.portion})` : ""}: {i.calories ?? "?"} cal · {i.protein ?? "?"} g</li>)}
+                  <li className="text-stone-400">Item breakdown from the estimate when saved.</li>
+                </ul>
+              )}
               {editing === f.id && <FoodEditor entry={f} withTime onDelete={async () => { await ctx.removeFood(date, f.id); setEditing(null); }}
                 onSave={async (patch) => { await ctx.updateFood(date, f.id, patch); setEditing(null); }} onCancel={() => setEditing(null)} />}
             </div>

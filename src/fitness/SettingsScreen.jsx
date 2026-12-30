@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { WEEKDAYS, newId } from "./logic";
 import { Button, Field, inputCls, numOrNull } from "./ui";
+import { DEFAULT_DAILY_LIMIT } from "./ai";
 
 const smallInput = inputCls + " text-xs py-1.5";
 const listToText = (list) => (list || []).join(", ");
@@ -308,6 +309,35 @@ function EquipmentSection({ ctx }) {
   );
 }
 
+function ClaudeSection({ ai }) {
+  const [f, setF] = useState({
+    enabled: !!ai.settings.enabled,
+    limit: ai.settings.dailyLimit ?? DEFAULT_DAILY_LIMIT,
+    instructions: ai.settings.instructions || "",
+  });
+  const limit = Number(f.limit);
+  const bad = !Number.isInteger(limit) || limit < 1 || limit > 100;
+  return (
+    <Section title="Claude" error={bad ? "Daily limit must be a whole number from 1 to 100." : ""} onSave={() => ai.saveSettings({
+      enabled: f.enabled, dailyLimit: limit, instructions: f.instructions.slice(0, 8000),
+    })}>
+      <label className="flex items-center gap-2 text-sm text-slate-900">
+        <input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
+        Use Claude for food estimates and the coach
+      </label>
+      <Field label="Daily limit (requests per day)">
+        <input type="number" min={1} max={100} className={inputCls} value={f.limit} onChange={(e) => setF({ ...f, limit: e.target.value })} />
+      </Field>
+      <p className="text-xs text-stone-400">Used today: {ai.used}. Each estimate, menu pick, follow-up answer, or coach reply counts as one. Failed requests don't count.</p>
+      <Field label="Coach instructions">
+        <textarea rows={10} maxLength={8000} className={inputCls + " text-xs"} value={f.instructions}
+          onChange={(e) => setF({ ...f, instructions: e.target.value })} />
+      </Field>
+      <p className="text-xs text-stone-400">Only you can see these. Claude gets them with each coach request, along with the numbers it needs from your log. It never gets names, family details, or calendar events. Replies, photos, and questions are not saved.</p>
+    </Section>
+  );
+}
+
 export default function SettingsScreen({ ctx }) {
   return (
     <div className="space-y-2">
@@ -319,6 +349,7 @@ export default function SettingsScreen({ ctx }) {
       <FavoritesSection ctx={ctx} />
       <WorkoutsSection ctx={ctx} />
       <EquipmentSection ctx={ctx} />
+      {ctx.ai?.settings && <ClaudeSection ai={ctx.ai} />}
     </div>
   );
 }

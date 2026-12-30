@@ -25,14 +25,14 @@ async function request(path, method, uid, verified = true, data = body) {
 }
 
 test("Fitness rules enforce owner-only access at every depth", { skip: !host }, async (t) => {
-  for (const suffix of ["", "/days/2030-01-01", "/days/2030-01-01/notes/test"]) {
+  for (const suffix of ["", "/days/2030-01-01", "/days/2030-01-01/notes/test", "/ai/settings", "/aiUsage/2030-01-01"]) {
     const r = await fetch(`${base}/fitness/${owner}${suffix}`, { method: "PATCH",
       headers: { authorization: "Bearer owner", "content-type": "application/json" }, body: JSON.stringify(body) });
     assert.equal(r.status, 200, "admin fixture setup");
   }
   for (const [name, uid] of Object.entries(people)) {
     for (const [label, verified] of [["verified", true], ...(name === "owner" ? [["unverified", false]] : [])]) {
-      for (const suffix of ["", "/days/2030-01-01", "/days/2030-01-01/notes/test"]) {
+      for (const suffix of ["", "/days/2030-01-01", "/days/2030-01-01/notes/test", "/ai/settings", "/aiUsage/2030-01-01"]) {
         for (const method of ["GET", "PATCH"]) {
           await t.test(`${name} ${label} ${method} ${suffix || "profile"}`, async () => {
             const r = await request(`fitness/${owner}${suffix}`, method, uid, verified);
